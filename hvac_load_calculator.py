@@ -202,3 +202,101 @@ def calculate_solar_heat_gain(room_data):
         "heat_gain_kw": round(heat_gain_w / 1000, 6),
         "missing_inputs": [],
     }
+
+
+def calculate_rated_heat_gain(quantity, watts_per_unit):
+    """Calculate heat gain from quantity and unit rating."""
+
+    data = {
+        "quantity": quantity,
+        "watts_per_unit": watts_per_unit,
+    }
+
+    values, missing_inputs = validate_numeric_inputs(
+        data,
+        ["quantity", "watts_per_unit"]
+    )
+
+    if missing_inputs:
+        raise ValueError(
+            f"Missing inputs: {missing_inputs}"
+        )
+
+    quantity = values["quantity"]
+    watts_per_unit = values["watts_per_unit"]
+
+    if quantity < 0 or not quantity.is_integer():
+        raise ValueError(
+            "Quantity must be a non-negative integer."
+        )
+
+    if watts_per_unit < 0:
+        raise ValueError(
+            "Heat gain per unit cannot be negative."
+        )
+
+    heat_gain_w = quantity * watts_per_unit
+
+    if not math.isfinite(heat_gain_w):
+        raise ValueError("Calculated heat gain is not finite.")
+
+    return heat_gain_w
+
+
+def calculate_internal_heat_gain(room_data):
+    """Calculate total internal sensible heat gain."""
+
+    required_fields = [
+        "occupant_sensible_heat_w",
+        "lighting_load_w",
+        "equipment_load_w",
+    ]
+
+    values, missing_inputs = validate_numeric_inputs(
+        room_data,
+        required_fields
+    )
+
+    if missing_inputs:
+        return {
+            "component": "internal_sensible_heat_gain",
+            "status": "insufficient_data",
+            "heat_gain_w": None,
+            "heat_gain_kw": None,
+            "missing_inputs": missing_inputs,
+        }
+
+    occupant_heat = values["occupant_sensible_heat_w"]
+    lighting_heat = values["lighting_load_w"]
+    equipment_heat = values["equipment_load_w"]
+
+    for field, value in values.items():
+        if value < 0:
+            raise ValueError(
+                f"{field} cannot be negative."
+            )
+
+    total_heat_gain_w = (
+        occupant_heat
+        + lighting_heat
+        + equipment_heat
+    )
+
+    if not math.isfinite(total_heat_gain_w):
+        raise ValueError(
+            "Calculated total heat gain is not finite."
+        )
+
+    return {
+        "component": "internal_sensible_heat_gain",
+        "status": "calculated",
+        "method": "Occupants + Lighting + Equipment",
+        "occupant_sensible_heat_w": occupant_heat,
+        "lighting_load_w": lighting_heat,
+        "equipment_load_w": equipment_heat,
+        "heat_gain_w": round(total_heat_gain_w, 4),
+        "heat_gain_kw": round(
+            total_heat_gain_w / 1000, 6
+        ),
+        "missing_inputs": [],
+    }
