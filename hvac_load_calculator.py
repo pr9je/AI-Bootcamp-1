@@ -300,3 +300,129 @@ def calculate_internal_heat_gain(room_data):
         ),
         "missing_inputs": [],
     }
+
+
+def calculate_roof_conduction(room_data):
+    """Calculate conditional steady-state roof conduction."""
+
+    floor_location = room_data.get("floor_location")
+
+    # STEP 1: Check whether floor location is provided
+
+    if floor_location is None:
+        return {
+            "component": "roof_conduction",
+            "status": "insufficient_data",
+            "heat_gain_w": None,
+            "heat_gain_kw": None,
+            "missing_inputs": ["floor_location"],
+        }
+
+    # STEP 2: Validate floor location
+
+    if not isinstance(floor_location, str):
+        raise ValueError("Floor location must be text.")
+
+    floor_location = floor_location.strip().lower()
+
+    allowed_locations = {
+        "top",
+        "intermediate",
+        "ground",
+    }
+
+    if floor_location not in allowed_locations:
+        raise ValueError(
+            "Floor location must be top, "
+            "intermediate or ground."
+        )
+
+    # STEP 3: Roof conduction is not applicable
+    # for non-top-floor rooms in this simplified model
+
+    if floor_location in {"intermediate", "ground"}:
+
+        return {
+            "component": "roof_conduction",
+            "status": "not_applicable",
+            "floor_location": floor_location,
+            "heat_gain_w": 0.0,
+            "heat_gain_kw": 0.0,
+            "missing_inputs": [],
+            "explanation": (
+                "No directly exposed roof under "
+                "the simplified floor-location model."
+            ),
+        }
+
+    # STEP 4: Required inputs for top-floor rooms
+
+    required_fields = [
+        "roof_area_m2",
+        "roof_u_value_w_m2k",
+        "indoor_target_c",
+        "outdoor_design_c",
+    ]
+
+    values, missing_inputs = validate_numeric_inputs(
+        room_data,
+        required_fields
+    )
+
+    if missing_inputs:
+        return {
+            "component": "roof_conduction",
+            "status": "insufficient_data",
+            "floor_location": floor_location,
+            "heat_gain_w": None,
+            "heat_gain_kw": None,
+            "missing_inputs": missing_inputs,
+        }
+
+    # STEP 5: Extract validated numeric values
+
+    roof_area = values["roof_area_m2"]
+    u_value = values["roof_u_value_w_m2k"]
+    indoor_temp = values["indoor_target_c"]
+    outdoor_temp = values["outdoor_design_c"]
+
+    # STEP 6: Engineering validation
+
+    if roof_area <= 0:
+        raise ValueError(
+            "Exposed roof area must be positive "
+            "for a top-floor room."
+        )
+
+    if u_value <= 0:
+        raise ValueError(
+            "Roof U-value must be positive."
+        )
+
+    # STEP 7: Calculate roof conduction
+
+    delta_t = outdoor_temp - indoor_temp
+
+    heat_gain_w = (
+        u_value * roof_area * delta_t
+    )
+
+    if not math.isfinite(heat_gain_w):
+        raise ValueError(
+            "Calculated roof heat gain is not finite."
+        )
+
+    # STEP 8: Return structured result
+
+    return {
+        "component": "roof_conduction",
+        "status": "calculated",
+        "method": "Steady-state U x A x Delta T",
+        "floor_location": floor_location,
+        "roof_area_m2": roof_area,
+        "roof_u_value_w_m2k": u_value,
+        "temperature_difference_k": delta_t,
+        "heat_gain_w": round(heat_gain_w, 4),
+        "heat_gain_kw": round(heat_gain_w / 1000, 6),
+        "missing_inputs": [],
+    }
