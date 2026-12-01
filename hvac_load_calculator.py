@@ -572,3 +572,284 @@ def calculate_infiltration_heat_gain(room_data):
         temperature_field="outdoor_design_c",
         component="infiltration_sensible_heat_gain",
     )
+
+
+# Approximate latent heat of vaporization
+
+WATER_LATENT_HEAT_J_KG = 2450000.0
+
+
+def calculate_air_latent_heat_gain(
+    room_data,
+    airflow_field,
+    humidity_field,
+    component,
+):
+    """Calculate latent heat gain from entering air."""
+
+    required_fields = [
+        airflow_field,
+        humidity_field,
+        "indoor_humidity_ratio",
+    ]
+
+    # Check airflow independently
+
+    airflow_values, missing_airflow = (
+        validate_numeric_inputs(
+            room_data,
+            [airflow_field]
+        )
+    )
+
+    if not missing_airflow:
+
+        airflow = airflow_values[airflow_field]
+
+        if airflow < 0:
+            raise ValueError(
+                f"{airflow_field} cannot be negative."
+            )
+
+        # Explicit zero airflow
+
+        if airflow == 0:
+
+            return {
+                "component": component,
+                "status": "calculated",
+                "heat_gain_w": 0.0,
+                "heat_gain_kw": 0.0,
+                "missing_inputs": [],
+                "explanation": "No entering airflow.",
+            }
+
+    # Validate required numerical inputs
+
+    values, missing_inputs = validate_numeric_inputs(
+        room_data,
+        required_fields
+    )
+
+    if missing_inputs:
+
+        return {
+            "component": component,
+            "status": "insufficient_data",
+            "heat_gain_w": None,
+            "heat_gain_kw": None,
+            "missing_inputs": missing_inputs,
+        }
+
+    # Extract validated values
+
+    airflow = values[airflow_field]
+
+    entering_humidity = values[humidity_field]
+
+    indoor_humidity = values[
+        "indoor_humidity_ratio"
+    ]
+
+    # Validate humidity ratios
+
+    if entering_humidity < 0 or indoor_humidity < 0:
+        raise ValueError(
+            "Humidity ratio cannot be negative."
+        )
+
+    # Calculate humidity ratio difference
+
+    delta_w = (
+        entering_humidity - indoor_humidity
+    )
+
+    # Approximate dry-air mass flow rate
+
+    mass_flow_rate = (
+        AIR_DENSITY_KG_M3 * airflow
+    )
+
+    # Calculate moisture addition or removal
+
+    moisture_rate_kg_s = (
+        mass_flow_rate * delta_w
+    )
+
+    # Calculate latent heat gain
+
+    heat_gain_w = (
+        moisture_rate_kg_s
+        * WATER_LATENT_HEAT_J_KG
+    )
+
+    if not math.isfinite(heat_gain_w):
+        raise ValueError(
+            "Calculated latent heat gain is not finite."
+        )
+
+    return {
+        "component": component,
+        "status": "calculated",
+        "method": (
+            "Dry-air mass flow x Latent heat x Delta W"
+        ),
+        "airflow_m3_s": airflow,
+        "dry_air_mass_flow_kg_s": round(
+            mass_flow_rate, 6
+        ),
+        "entering_humidity_ratio": entering_humidity,
+        "indoor_humidity_ratio": indoor_humidity,
+        "humidity_ratio_difference": round(
+            delta_w, 8
+        ),
+        "moisture_rate_kg_h": round(
+            moisture_rate_kg_s * 3600, 6
+        ),
+        "heat_gain_w": round(heat_gain_w, 4),
+        "heat_gain_kw": round(
+            heat_gain_w / 1000, 6
+        ),
+        "missing_inputs": [],
+    }
+
+
+def calculate_ventilation_latent_heat_gain(room_data):
+    """Calculate ventilation latent heat gain."""
+
+    return calculate_air_latent_heat_gain(
+        room_data=room_data,
+        airflow_field="ventilation_rate_m3_s",
+        humidity_field="ventilation_supply_humidity_ratio",
+        component="ventilation_latent_heat_gain",
+    )
+
+
+def calculate_infiltration_latent_heat_gain(room_data):
+    """Calculate infiltration latent heat gain."""
+
+    return calculate_air_latent_heat_gain(
+        room_data=room_data,
+        airflow_field="infiltration_rate_m3_s",
+        humidity_field="outdoor_humidity_ratio",
+        component="infiltration_latent_heat_gain",
+    )
+
+
+def calculate_total_latent_heat_gain(room_data):
+    """Calculate total simplified latent heat gain."""
+
+    ventilation = calculate_ventilation_latent_heat_gain(
+        room_data
+    )
+
+    infiltration = calculate_infiltration_latent_heat_gain(
+        room_data
+    )
+
+    required_fields = [
+        "occupant_latent_heat_w",
+        "other_latent_heat_w",
+    ]
+
+    values, missing_internal = validate_numeric_inputs(
+        room_data,
+        required_fields
+    )
+
+    # Combine missing inputs without duplicates
+
+    missing_inputs = sorted(set(
+        ventilation["missing_inputs"]
+        + infiltration["missing_inputs"]
+        + missing_internal
+    ))
+
+    if missing_inputs:
+
+        return {
+            "component": "total_latent_heat_gain",
+            "status": "insufficient_data",
+            "heat_gain_w": None,
+            "heat_gain_kw": None,
+            "missing_inputs": missing_inputs,
+        }
+
+    occupant_latent = values[
+        "occupant_latent_heat_w"
+    ]
+
+    other_latent = values[
+        "other_latent_heat_w"
+    ]
+
+    if occupant_latent < 0 or other_latent < 0:
+        raise ValueError(
+            "Internal latent heat cannot be negative."
+        )
+
+    total_latent = (
+        ventilation["heat_gain_w"]
+        + infiltration["heat_gain_w"]
+        + occupant_latent
+        + other_latent
+    )
+
+    if not math.isfinite(total_latent):
+        raise ValueError(
+            "Total latent heat gain is not finite."
+        )
+
+    return {
+        "component": "total_latent_heat_gain",
+        "status": "calculated",
+        "ventilation_latent_heat_w": (
+            ventilation["heat_gain_w"]
+        ),
+        "infiltration_latent_heat_w": (
+            infiltration["heat_gain_w"]
+        ),
+        "occupant_latent_heat_w": occupant_latent,
+        "other_latent_heat_w": other_latent,
+        "heat_gain_w": round(total_latent, 4),
+        "heat_gain_kw": round(
+            total_latent / 1000, 6
+        ),
+        "missing_inputs": [],
+    }
+
+
+def calculate_sensible_heat_ratio(
+    sensible_heat_w,
+    latent_heat_w
+):
+    """Calculate SHR for non-negative cooling loads."""
+
+    data = {
+        "sensible_heat_w": sensible_heat_w,
+        "latent_heat_w": latent_heat_w,
+    }
+
+    values, missing_inputs = validate_numeric_inputs(
+        data,
+        ["sensible_heat_w", "latent_heat_w"]
+    )
+
+    if missing_inputs:
+        return None
+
+    sensible = values["sensible_heat_w"]
+    latent = values["latent_heat_w"]
+
+    total = sensible + latent
+
+    if not math.isfinite(total):
+        raise ValueError("Total heat is not finite.")
+
+    # Conventional cooling SHR is not applicable
+    # to negative net loads or zero total loads
+
+    if sensible < 0 or latent < 0 or total == 0:
+        return None
+
+    return round(sensible / total, 6)
