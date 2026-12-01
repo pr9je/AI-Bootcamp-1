@@ -426,3 +426,149 @@ def calculate_roof_conduction(room_data):
         "heat_gain_kw": round(heat_gain_w / 1000, 6),
         "missing_inputs": [],
     }
+
+
+# Approximate air properties for simplified calculations
+
+AIR_DENSITY_KG_M3 = 1.2
+AIR_SPECIFIC_HEAT_J_KGK = 1006.0
+
+
+def calculate_air_sensible_heat_gain(
+    room_data,
+    airflow_field,
+    temperature_field,
+    component,
+):
+    """Calculate sensible heat gain from entering air."""
+
+    required_fields = [
+        airflow_field,
+        temperature_field,
+        "indoor_target_c",
+    ]
+
+    # Identify missing airflow separately
+
+    airflow_values, missing_airflow = (
+        validate_numeric_inputs(
+            room_data,
+            [airflow_field]
+        )
+    )
+
+    if not missing_airflow:
+
+        airflow = airflow_values[airflow_field]
+
+        if airflow < 0:
+            raise ValueError(
+                f"{airflow_field} cannot be negative."
+            )
+
+        # Explicit zero airflow means no heat transfer
+
+        if airflow == 0:
+
+            return {
+                "component": component,
+                "status": "calculated",
+                "airflow_m3_s": 0.0,
+                "mass_flow_rate_kg_s": 0.0,
+                "heat_gain_w": 0.0,
+                "heat_gain_kw": 0.0,
+                "missing_inputs": [],
+                "explanation": "No entering airflow.",
+            }
+
+    # Validate all required inputs
+
+    values, missing_inputs = validate_numeric_inputs(
+        room_data,
+        required_fields
+    )
+
+    if missing_inputs:
+
+        return {
+            "component": component,
+            "status": "insufficient_data",
+            "heat_gain_w": None,
+            "heat_gain_kw": None,
+            "missing_inputs": missing_inputs,
+        }
+
+    # Extract validated inputs
+
+    airflow = values[airflow_field]
+    entering_temp = values[temperature_field]
+    indoor_temp = values["indoor_target_c"]
+
+    # Calculate temperature difference
+
+    delta_t = entering_temp - indoor_temp
+
+    # Calculate mass flow rate
+
+    mass_flow_rate = (
+        AIR_DENSITY_KG_M3 * airflow
+    )
+
+    # Calculate sensible heat gain
+
+    heat_gain_w = (
+        mass_flow_rate
+        * AIR_SPECIFIC_HEAT_J_KGK
+        * delta_t
+    )
+
+    if not math.isfinite(heat_gain_w):
+        raise ValueError(
+            "Calculated air heat gain is not finite."
+        )
+
+    # Return structured calculation
+
+    return {
+        "component": component,
+        "status": "calculated",
+        "method": "Air density x Airflow x Cp x Delta T",
+        "airflow_m3_s": airflow,
+        "air_density_kg_m3": AIR_DENSITY_KG_M3,
+        "air_specific_heat_j_kgk": (
+            AIR_SPECIFIC_HEAT_J_KGK
+        ),
+        "mass_flow_rate_kg_s": round(
+            mass_flow_rate, 6
+        ),
+        "entering_air_temp_c": entering_temp,
+        "indoor_target_c": indoor_temp,
+        "temperature_difference_k": delta_t,
+        "heat_gain_w": round(heat_gain_w, 4),
+        "heat_gain_kw": round(
+            heat_gain_w / 1000, 6
+        ),
+        "missing_inputs": [],
+    }
+
+
+def calculate_ventilation_heat_gain(room_data):
+    """Calculate ventilation sensible heat gain."""
+
+    return calculate_air_sensible_heat_gain(
+        room_data=room_data,
+        airflow_field="ventilation_rate_m3_s",
+        temperature_field="ventilation_supply_air_temp_c",
+        component="ventilation_sensible_heat_gain",
+    )
+
+
+def calculate_infiltration_heat_gain(room_data):
+    """Calculate infiltration sensible heat gain."""
+
+    return calculate_air_sensible_heat_gain(
+        room_data=room_data,
+        airflow_field="infiltration_rate_m3_s",
+        temperature_field="outdoor_design_c",
+        component="infiltration_sensible_heat_gain",
+    )
