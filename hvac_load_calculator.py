@@ -853,3 +853,251 @@ def calculate_sensible_heat_ratio(
         return None
 
     return round(sensible / total, 6)
+
+
+# Cooling-load unit conversion constants
+
+WATTS_PER_BTU_HR = 0.2930711
+WATTS_PER_TR = 3516.853
+
+
+def calculate_total_cooling_load(room_data):
+    """Run all simplified HVAC heat-gain calculations."""
+
+    sensible_calculators = {
+        "wall_conduction":
+            calculate_wall_conduction,
+
+        "window_conduction":
+            calculate_window_conduction,
+
+        "solar_heat_gain":
+            calculate_solar_heat_gain,
+
+        "internal_sensible_heat_gain":
+            calculate_internal_heat_gain,
+
+        "roof_conduction":
+            calculate_roof_conduction,
+
+        "ventilation_sensible_heat_gain":
+            calculate_ventilation_heat_gain,
+
+        "infiltration_sensible_heat_gain":
+            calculate_infiltration_heat_gain,
+    }
+
+    calculators = {
+        **sensible_calculators,
+
+        "total_latent_heat_gain":
+            calculate_total_latent_heat_gain,
+    }
+
+    components = {}
+    missing_inputs = set()
+    errors = {}
+
+    # STEP 1: Execute every calculation function
+
+    for name, calculator in calculators.items():
+
+        try:
+
+            result = calculator(room_data)
+
+            # Reject non-finite calculation results
+
+            heat_gain = result.get("heat_gain_w")
+
+            if heat_gain is not None:
+
+                if not math.isfinite(heat_gain):
+                    raise ValueError(
+                        "Heat gain is not finite."
+                    )
+
+            components[name] = result
+
+            missing_inputs.update(
+                result.get("missing_inputs", [])
+            )
+
+        except (ValueError, OverflowError) as error:
+
+            errors[name] = str(error)
+
+            components[name] = {
+                "component": name,
+                "status": "invalid_data",
+                "heat_gain_w": None,
+                "heat_gain_kw": None,
+                "missing_inputs": [],
+                "error": str(error),
+            }
+
+    # STEP 2: Calculate complete component subtotals
+
+    sensible_results = [
+        components[name]
+        for name in sensible_calculators
+    ]
+
+    valid_statuses = {
+        "calculated",
+        "not_applicable",
+    }
+
+    sensible_heat_w = None
+    latent_heat_w = None
+    total_heat_w = None
+    shr = None
+
+    try:
+
+        if all(
+            result["status"] in valid_statuses
+            and result["heat_gain_w"] is not None
+            for result in sensible_results
+        ):
+
+            sensible_heat_w = math.fsum(
+                result["heat_gain_w"]
+                for result in sensible_results
+            )
+
+        latent_result = components[
+            "total_latent_heat_gain"
+        ]
+
+        if latent_result["status"] == "calculated":
+
+            latent_heat_w = latent_result["heat_gain_w"]
+
+        # STEP 3: Calculate total only if complete
+
+        if (
+            sensible_heat_w is not None
+            and latent_heat_w is not None
+            and not missing_inputs
+            and not errors
+        ):
+
+            total_heat_w = math.fsum([
+                sensible_heat_w,
+                latent_heat_w,
+            ])
+
+            shr = calculate_sensible_heat_ratio(
+                sensible_heat_w,
+                latent_heat_w
+            )
+
+    except (ValueError, OverflowError) as error:
+
+        errors["aggregation"] = str(error)
+        total_heat_w = None
+        shr = None
+
+    # STEP 4: Determine calculation status
+
+    if errors:
+        status = "invalid_data"
+
+    elif missing_inputs or total_heat_w is None:
+        status = "insufficient_data"
+
+    else:
+        status = "calculated"
+
+    # STEP 5: Engineering warnings
+
+    warnings = [
+        "Simplified steady-state heat-gain model only.",
+        "Not a complete dynamic cooling-load calculation.",
+        "Manufacturer performance data and qualified "
+        "engineering review are required for VRF selection.",
+    ]
+
+    if sensible_heat_w is not None and sensible_heat_w < 0:
+
+        warnings.append(
+            "Negative net sensible heat gain. "
+            "Assess heating requirements separately."
+        )
+
+    if latent_heat_w is not None and latent_heat_w < 0:
+
+        warnings.append(
+            "Negative net latent heat gain. "
+            "Assess moisture control separately."
+        )
+
+    # STEP 6: Return structured engineering report
+
+    return {
+        "calculation_status": status,
+
+        "calculation_scope":
+            "simplified_room_heat_gain",
+
+        "equipment_selection_ready": False,
+
+        "sensible_heat_gain_w": (
+            round(sensible_heat_w, 4)
+            if sensible_heat_w is not None
+            else None
+        ),
+
+        "sensible_heat_gain_kw": (
+            round(sensible_heat_w / 1000, 6)
+            if sensible_heat_w is not None
+            else None
+        ),
+
+        "latent_heat_gain_w": (
+            round(latent_heat_w, 4)
+            if latent_heat_w is not None
+            else None
+        ),
+
+        "latent_heat_gain_kw": (
+            round(latent_heat_w / 1000, 6)
+            if latent_heat_w is not None
+            else None
+        ),
+
+        "total_heat_gain_w": (
+            round(total_heat_w, 4)
+            if total_heat_w is not None
+            else None
+        ),
+
+        "total_heat_gain_kw": (
+            round(total_heat_w / 1000, 6)
+            if total_heat_w is not None
+            else None
+        ),
+
+        "total_heat_gain_btu_hr": (
+            round(total_heat_w / WATTS_PER_BTU_HR, 2)
+            if total_heat_w is not None
+            else None
+        ),
+
+        "total_heat_gain_tr": (
+            round(total_heat_w / WATTS_PER_TR, 6)
+            if total_heat_w is not None
+            else None
+        ),
+
+        "sensible_heat_ratio": shr,
+
+        "missing_inputs": sorted(missing_inputs),
+
+        "errors": errors,
+
+        "components": components,
+
+        "warnings": warnings,
+    }
