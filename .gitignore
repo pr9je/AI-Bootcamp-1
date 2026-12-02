@@ -1,13 +1,41 @@
-# env file
+# API credentials
 .env
+.env.*
+!.env.example
 
-# Python virtual environment
+# Python environments
 .venv/
+venv/
 
-
+# Python cache
 __pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
 
-# 
+# VS Code
 .vscode/
 
+# Gradio
+.gradio/
+
+# Application backups
+*_backup.py
+*_before_fix.py
+
+# Agent memory
 memory_store.json
+
+# Generated reports
+reports/
+outputs/
+HVAC_Engineering_Report.pdf
+HVAC_Engineering_Report.xlsx
+
+# Application logs
+logs/
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db

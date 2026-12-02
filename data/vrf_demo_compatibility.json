@@ -1,0 +1,56 @@
+{
+    "data_basis": "fictional_demo",
+    "source": "Synthetic compatibility data for engineering and programming training",
+    "design_conditions": {
+        "indoor_db_c": 24.0,
+        "indoor_wb_c": 17.0,
+        "outdoor_db_c": 40.0,
+        "equivalent_pipe_length_m": 30.0,
+        "outdoor_above_indoor_m": 5.0
+    },
+    "indoor_refrigerant_groups": {
+        "DEMO-A": "DEMO-R1",
+        "DEMO-B": "DEMO-R1",
+        "DEMO-C": "DEMO-R2",
+        "DEMO-D": "DEMO-R1",
+        "DEMO-E": "DEMO-R1"
+    },
+    "outdoor_units": {
+        "DEMO-ODU-1": {
+            "refrigerant_group": "DEMO-R1",
+            "nominal_capacity_kw": 6.3,
+            "available_capacity_kw": 5.5,
+            "min_connection_ratio_pct": 50.0,
+            "max_connection_ratio_pct": 130.0,
+            "max_indoor_units": 2,
+            "max_branch_equivalent_m": 40.0,
+            "max_total_equivalent_m": 70.0,
+            "max_outdoor_above_m": 10.0,
+            "max_outdoor_below_m": 8.0,
+            "allowed_indoor_models": [
+                "DEMO-A",
+                "DEMO-B",
+                "DEMO-D",
+                "DEMO-E"
+            ]
+        },
+        "DEMO-ODU-2": {
+            "refrigerant_group": "DEMO-R1",
+            "nominal_capacity_kw": 5.0,
+            "available_capacity_kw": 4.8,
+            "min_connection_ratio_pct": 50.0,
+            "max_connection_ratio_pct": 130.0,
+            "max_indoor_units": 2,
+            "max_branch_equivalent_m": 40.0,
+            "max_total_equivalent_m": 70.0,
+            "max_outdoor_above_m": 10.0,
+            "max_outdoor_below_m": 8.0,
+            "allowed_indoor_models": [
+                "DEMO-A",
+                "DEMO-B",
+                "DEMO-D",
+                "DEMO-E"
+            ]
+        }
+    }
+}
