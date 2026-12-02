@@ -12,6 +12,9 @@ from hvac_missing_inputs import (
     collect_missing_inputs,
 )
 
+from hvac_review_agents import (
+    run_review_agents,
+)
 
 def run_workflow(question):
 
@@ -123,12 +126,29 @@ def run_workflow(question):
 
         print("\nInvalid engineering data detected.")
 
+    
+    # STEP 7: Execute AI engineering review
+
+    print("\n--- MULTI-AGENT ENGINEERING REVIEW ---")
+
+    agent_results = run_review_agents(
+        result
+    )
+
+    print(json.dumps(
+        agent_results,
+        indent=2,
+        ensure_ascii=False,
+    ))
+
+
+
 
 if __name__ == "__main__":
 
     print("=" * 55)
     print("HVAC VRF/VRV ENGINEERING AI AGENT")
-    print("Step 11.2 - Groq Extraction Integration")
+    print("Step 11.4 - Multi-Agent Engineering Workflow")
     print("=" * 55)
 
     question = input(
