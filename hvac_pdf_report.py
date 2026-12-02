@@ -38,6 +38,7 @@ from vrf_gradio_interface import (
     format_compatibility_table,
 )
 
+from hvac_logging import log_operation
 
 # =====================================================
 # REPORT COLOURS
@@ -414,7 +415,7 @@ def create_component_chart(report):
 # =====================================================
 # MAIN PDF GENERATOR
 # =====================================================
-
+@log_operation("hvac_pdf_report")
 def build_pdf_report(
     project_name,
     calculation_result,

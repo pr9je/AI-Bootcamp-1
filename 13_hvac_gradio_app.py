@@ -33,6 +33,8 @@ from hvac_ui_styles import APP_CSS
 from hvac_pdf_report import generate_pdf_ui
 
 from hvac_excel_report import generate_excel_ui
+
+from hvac_logging import configure_logging
 # =====================================================
 # JSON HELPER
 # =====================================================
@@ -1168,6 +1170,13 @@ This optional operation uses the Groq API.
 # =====================================================
 
 if __name__ == "__main__":
+
+    logger = configure_logging()
+
+    logger.info(
+        "HVAC VRF/VRV Engineering AI "
+        "application starting."
+    )
 
     demo.queue()
 

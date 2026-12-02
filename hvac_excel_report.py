@@ -38,6 +38,7 @@ from vrf_gradio_interface import (
     format_compatibility_table,
 )
 
+from hvac_logging import log_operation
 
 # =====================================================
 # EXCEL COLOUR PALETTE
@@ -390,6 +391,7 @@ def add_component_bar_chart(sheet):
 # MAIN EXCEL REPORT GENERATOR
 # =====================================================
 
+@log_operation("hvac_excel_report")
 def build_excel_report(
     project_name,
     calculation_result,

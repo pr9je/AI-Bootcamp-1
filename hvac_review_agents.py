@@ -10,6 +10,9 @@ from hvac_expert_agent import (
     MODEL,
 )
 
+from hvac_logging import log_operation
+from hvac_api import create_groq_client as create_configured_groq_client
+from hvac_monitoring import monitored_completion
 
 # -------------------------------------------------
 # ENGINEERING ANALYST OUTPUT SCHEMA
@@ -105,7 +108,7 @@ def ask_structured_agent(
     )
 
 
-    completion = client.chat.completions.create(
+    completion = monitored_completion(client,agent_name=agent_name,
 
         model=MODEL,
 
@@ -398,6 +401,9 @@ def run_review_agents(result, client=None):
     analysis = None
     review = None
 
+    owns_client = client is None
+
+
     try:
 
         if client is None:
@@ -451,3 +457,9 @@ def run_review_agents(result, client=None):
                 "report remains unchanged."
             ),
         }
+
+    finally:
+
+        if owns_client and client is not None:
+
+            client.close()

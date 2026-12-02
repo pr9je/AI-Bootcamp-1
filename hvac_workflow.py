@@ -13,11 +13,12 @@ from hvac_review_agents import (
     run_review_agents,
 )
 
+from hvac_logging import log_operation
 
 # -------------------------------------------------
 # STAGE 1: EXTRACT ENGINEERING DATA
 # -------------------------------------------------
-
+@log_operation("hvac_workflow")
 def extract_room(question):
     """Extract engineering information using Groq."""
 
@@ -29,7 +30,7 @@ def extract_room(question):
 # -------------------------------------------------
 # STAGE 2: VALIDATE AND CALCULATE
 # -------------------------------------------------
-
+@log_operation("hvac_workflow")
 def evaluate_room(raw_data):
     """Validate data and run Python calculations."""
 
@@ -81,7 +82,7 @@ def build_engineering_notes(result):
 # -------------------------------------------------
 # STAGE 4: FINAL ENGINEERING REPORT
 # -------------------------------------------------
-
+@log_operation("hvac_workflow")
 def finalize_report(
     calculation_result,
     include_ai_review=False,

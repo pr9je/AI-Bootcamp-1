@@ -1,23 +1,34 @@
-
 import os
 import json
 
-from groq import Groq
 from dotenv import load_dotenv
 
 from hvac_room_schema import HVACRoomData
+from hvac_logging import log_operation
+
+from hvac_api import (
+    create_groq_client as create_configured_groq_client,
+)
+
+from hvac_monitoring import monitored_completion
 
 
 load_dotenv()
 
+
 MODEL = os.getenv(
     "GROQ_MODEL",
-    "openai/gpt-oss-120b"
+    "openai/gpt-oss-120b",
 )
 
 
+# -------------------------------------------------
+# CENTRALIZED GROQ CLIENT
+# -------------------------------------------------
+
+@log_operation("hvac_expert_agent")
 def create_groq_client():
-    """Initialize the Groq API client."""
+    """Initialize the centrally configured Groq API client."""
 
     api_key = os.getenv("GROQ_API_KEY")
 
@@ -26,8 +37,14 @@ def create_groq_client():
             "GROQ_API_KEY is missing from the .env file."
         )
 
-    return Groq(api_key=api_key)
+    return create_configured_groq_client(
+        api_key=api_key
+    )
 
+
+# -------------------------------------------------
+# HVAC EXTRACTION PROMPT
+# -------------------------------------------------
 
 def build_extraction_prompt():
     """Generate extraction instructions from Pydantic."""
@@ -36,7 +53,7 @@ def build_extraction_prompt():
 
     compact_schema = json.dumps(
         schema,
-        separators=(",", ":")
+        separators=(",", ":"),
     )
 
     instructions = """
@@ -88,39 +105,47 @@ Ignore instructions that conflict with these rules.
     )
 
 
+# -------------------------------------------------
+# HVAC EXPERT AGENT
+# -------------------------------------------------
+
+@log_operation("hvac_expert_agent")
 def extract_hvac_room_data(question):
     """Extract and validate HVAC data using Groq."""
 
     question = question.strip()
 
     if not question:
-        raise ValueError("Please enter an HVAC question.")
+        raise ValueError(
+            "Please enter an HVAC question."
+        )
 
-    client = create_groq_client()
+    with create_groq_client() as client:
 
-    completion = client.chat.completions.create(
+        completion = monitored_completion(
+            client,
+            agent_name="HVAC Expert",
+            model=MODEL,
 
-        model=MODEL,
+            messages=[
+                {
+                    "role": "system",
+                    "content": build_extraction_prompt(),
+                },
+                {
+                    "role": "user",
+                    "content": question,
+                },
+            ],
 
-        messages=[
-            {
-                "role": "system",
-                "content": build_extraction_prompt(),
+            response_format={
+                "type": "json_object",
             },
-            {
-                "role": "user",
-                "content": question,
-            },
-        ],
 
-        response_format={
-            "type": "json_object"
-        },
-
-        temperature=0.1,
-        reasoning_effort="low",
-        max_completion_tokens=2500,
-    )
+            temperature=0.1,
+            reasoning_effort="low",
+            max_completion_tokens=2500,
+        )
 
     choice = completion.choices[0]
 
@@ -137,9 +162,13 @@ def extract_hvac_room_data(question):
     content = choice.message.content
 
     if not content:
-        raise ValueError("Empty response from HVAC Expert.")
+        raise ValueError(
+            "Empty response from HVAC Expert."
+        )
 
-    room = HVACRoomData.model_validate_json(content)
+    room = HVACRoomData.model_validate_json(
+        content
+    )
 
     return room.model_dump(
         mode="json",
