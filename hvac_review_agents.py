@@ -68,12 +68,42 @@ def ask_structured_agent(
         separators=(",", ":"),
     )
 
+    
+    additional_rules = """
+        Engineering consistency requirements:
+
+        1. When roof_conduction_status is not_applicable,
+        respect that conditional calculation result.
+
+        2. Do not request roof U-value or roof area when
+        external roof conduction is not applicable.
+
+        3. You may recommend verifying actual roof exposure,
+        but do not assume missing roof heat gain.
+
+        4. Ventilation airflow is a supplied engineering
+        input. Do not claim it was determined by the
+        floor location.
+
+        5. Distinguish user-supplied engineering values
+        from model assumptions.
+
+        6. Consider all calculated heat-gain components,
+        including solar heat gain.
+
+        7. Never interpret calculation completeness as
+        professional engineering approval.
+        """
+
     system_prompt = (
         instructions
+        + "\n"
+        + additional_rules
         + "\nReturn exactly one JSON object "
         "matching this schema:\n"
         + schema
     )
+
 
     completion = client.chat.completions.create(
 
@@ -164,6 +194,26 @@ def build_engineering_context(result):
 
         "floor_location":
             room["floor_location"],
+
+        "roof_conduction_status":
+             report["components"]["roof_conduction"]["status"],
+
+        "roof_conduction_explanation":
+            report["components"]["roof_conduction"].get(
+                "explanation"
+            ),
+
+        "ventilation_rate_m3_s":
+            room["ventilation_rate_m3_s"],
+
+        "infiltration_rate_m3_s":
+            room["infiltration_rate_m3_s"],
+
+        "ventilation_supply_air_temp_c":
+            room["ventilation_supply_air_temp_c"],
+
+        "ventilation_supply_humidity_ratio":
+            room["ventilation_supply_humidity_ratio"],
 
         "floor_area_m2":
             room["floor_area_m2"],

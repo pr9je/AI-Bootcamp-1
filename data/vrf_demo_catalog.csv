@@ -1,0 +1,6 @@
+﻿model_id,unit_type,total_capacity_kw,sensible_capacity_kw,data_basis
+DEMO-A,Wall Mounted,3.6,2.2,fictional_demo
+DEMO-B,Four Way Cassette,4.5,3.1,fictional_demo
+DEMO-C,Four Way Cassette,4.5,2.2,fictional_demo
+DEMO-D,Four Way Cassette,4.5,2.7,fictional_demo
+DEMO-E,Concealed Ducted,5.6,3.4,fictional_demo

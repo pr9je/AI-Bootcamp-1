@@ -1,0 +1,34 @@
+
+{
+  "data_basis": "fictional_demo",
+  "source": "Synthetic training data, not manufacturer specifications",
+  "design_conditions": {
+    "indoor_db_c": 24.0,
+    "indoor_wb_c": 17.0,
+    "outdoor_db_c": 40.0,
+    "equivalent_pipe_length_m": 30.0,
+    "outdoor_above_indoor_m": 5.0
+  },
+  "corrections": {
+    "DEMO-A": {
+      "total_capacity_factor": 0.90,
+      "sensible_capacity_factor": 0.95
+    },
+    "DEMO-B": {
+      "total_capacity_factor": 0.92,
+      "sensible_capacity_factor": 0.95
+    },
+    "DEMO-C": {
+      "total_capacity_factor": 0.90,
+      "sensible_capacity_factor": 0.94
+    },
+    "DEMO-D": {
+      "total_capacity_factor": 0.90,
+      "sensible_capacity_factor": 0.95
+    },
+    "DEMO-E": {
+      "total_capacity_factor": 0.91,
+      "sensible_capacity_factor": 0.94
+    }
+  }
+}
