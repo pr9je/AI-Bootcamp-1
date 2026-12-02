@@ -1,3 +1,4 @@
+import os
 import json
 import runpy
 
@@ -1174,17 +1175,77 @@ if __name__ == "__main__":
     logger = configure_logging()
 
     logger.info(
-        "HVAC VRF/VRV Engineering AI "
-        "application starting."
+        "HVAC VRF/VRV Engineering AI application starting."
     )
 
-    demo.queue()
+    # Detect cloud environment
+
+    is_cloud = os.getenv("RENDER", "").lower() == "true"
+
+    server_host = "0.0.0.0" if is_cloud else "127.0.0.1"
+
+    server_port = (
+        int(os.getenv("PORT", "10000"))
+        if is_cloud
+        else 7860
+    )
+
+    # Cloud authentication
+
+    auth_config = None
+
+    if is_cloud:
+
+        username = os.getenv("HVAC_APP_USERNAME")
+        password = os.getenv("HVAC_APP_PASSWORD")
+
+        if not username or not password:
+            raise RuntimeError(
+                "Cloud authentication configuration is missing."
+            )
+
+        if not os.getenv("GROQ_API_KEY"):
+            raise RuntimeError(
+                "Groq API configuration is missing."
+            )
+
+        auth_config = (username, password)
+
+    # Protect sensitive files
+
+    base_dir = Path(__file__).resolve().parent
+
+    blocked_paths = [
+        str(base_dir / ".env"),
+        str(base_dir / ".git"),
+        str(base_dir / "logs"),
+        str(base_dir / "memory_store.json"),
+    ]
+
+    logger.info(
+        "Application environment: %s",
+        "cloud" if is_cloud else "local",
+    )
+
+    logger.info(
+        "Server configuration: %s:%s",
+        server_host,
+        server_port,
+    )
+
+    demo.queue(
+        max_size=8,
+        default_concurrency_limit=1,
+    )
 
     demo.launch(
-        server_name="127.0.0.1",
-        server_port=7860,
+        server_name=server_host,
+        server_port=server_port,
         share=False,
-        inbrowser=True,
+        inbrowser=not is_cloud,
+        auth=auth_config,
+        blocked_paths=blocked_paths,
+        show_error=False,
         theme=gr.themes.Soft(),
         css=APP_CSS,
     )
