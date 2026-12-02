@@ -8,8 +8,8 @@ from hvac_expert_agent import (
     extract_hvac_room_data,
 )
 
-from hvac_room_schema import (
-    calculate_validated_room,
+from hvac_missing_inputs import (
+    collect_missing_inputs,
 )
 
 
@@ -40,9 +40,9 @@ def run_workflow(question):
         print("\nCalculation cancelled.")
         return
 
-    # STEP 3: Validate and calculate using Python
+    # STEP 3: Collect missing engineering inputs and calculate using python
 
-    result = calculate_validated_room(
+    result = collect_missing_inputs(
         extracted_data
     )
 
